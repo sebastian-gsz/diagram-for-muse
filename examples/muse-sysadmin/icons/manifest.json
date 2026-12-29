@@ -1,0 +1,44 @@
+{
+  "muse": {
+    "source": "lucide",
+    "url": "https://cdn.jsdelivr.net/npm/lucide-static/icons/bot.svg",
+    "file": "muse.svg",
+    "bytes": 451
+  },
+  "tailscale": {
+    "source": "gilbarbara",
+    "url": "https://cdn.jsdelivr.net/gh/gilbarbara/logos/logos/tailscale.svg",
+    "file": "tailscale.svg",
+    "bytes": 2200
+  },
+  "grafana": {
+    "source": "svgl",
+    "url": "https://svgl.app/library/grafana.svg",
+    "file": "grafana.svg",
+    "bytes": 5850
+  },
+  "alerts": {
+    "source": "lucide",
+    "url": "https://cdn.jsdelivr.net/npm/lucide-static/icons/bell.svg",
+    "file": "alerts.svg",
+    "bytes": 465
+  },
+  "web": {
+    "source": "lucide",
+    "url": "https://cdn.jsdelivr.net/npm/lucide-static/icons/server.svg",
+    "file": "web.svg",
+    "bytes": 487
+  },
+  "db": {
+    "source": "lucide",
+    "url": "https://cdn.jsdelivr.net/npm/lucide-static/icons/database.svg",
+    "file": "db.svg",
+    "bytes": 403
+  },
+  "backup": {
+    "source": "lucide",
+    "url": "https://cdn.jsdelivr.net/npm/lucide-static/icons/hard-drive-download.svg",
+    "file": "backup.svg",
+    "bytes": 451
+  }
+}

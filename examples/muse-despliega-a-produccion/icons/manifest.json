@@ -1,0 +1,40 @@
+{
+  "muse": {
+    "source": "lucide",
+    "url": "https://cdn.jsdelivr.net/npm/lucide-static/icons/bot.svg",
+    "file": "muse.svg",
+    "bytes": 451
+  },
+  "github": {
+    "source": "svgl",
+    "url": "https://svgl.app/library/github_light.svg",
+    "file": "github.svg",
+    "bytes": 997,
+    "dark_file": "github_dark.svg",
+    "dark_url": "https://svgl.app/library/github_dark.svg"
+  },
+  "revision": {
+    "source": "lucide",
+    "url": "https://cdn.jsdelivr.net/npm/lucide-static/icons/eye.svg",
+    "file": "revision.svg",
+    "bytes": 431
+  },
+  "tests": {
+    "source": "lucide",
+    "url": "https://cdn.jsdelivr.net/npm/lucide-static/icons/flask-conical.svg",
+    "file": "tests.svg",
+    "bytes": 464
+  },
+  "deploy": {
+    "source": "lucide",
+    "url": "https://cdn.jsdelivr.net/npm/lucide-static/icons/rocket.svg",
+    "file": "deploy.svg",
+    "bytes": 603
+  },
+  "prod": {
+    "source": "lucide",
+    "url": "https://cdn.jsdelivr.net/npm/lucide-static/icons/server.svg",
+    "file": "prod.svg",
+    "bytes": 487
+  }
+}
