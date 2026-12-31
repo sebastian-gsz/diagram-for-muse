@@ -3,8 +3,8 @@
 
 Checks, for every edge in the file:
 
-(a) no arrow segment crosses a node tile, a node name/role text zone, or a
-    group label zone;
+(a) no arrow segment crosses a node tile, a node name/role text zone, a
+    group label zone, or an edge label belonging to another edge;
 (b) every arrow endpoint (start and end of each path) touches the connection
     boundary of a node: a tile side or a node-box bottom edge, within 6 px
     (the 4-6 px gap the geometry rules leave for the arrowhead);
@@ -21,15 +21,26 @@ Exit 0 when every file passes, 1 when any defect is found, 2 on usage or
 file errors. Defects name the edge (its `d` attribute) and the text or box
 affected, so the draft can be fixed and rebuilt.
 
-Notes on what is NOT checked here, by design: edge labels (class `el`)
-carry a paper-coloured halo in the template, so a line passing behind one
-is masked on purpose and is not a defect. Crossing another *edge* is
-normal diagram practice (see references/geometry.md).
+Notes on what is NOT checked here, by design: crossing another *edge* is
+normal diagram practice (see references/geometry.md). Edge labels (class
+`el`) ARE checked since 30-12-2026: an edge label is a protected zone,
+and no segment of any other edge may cross or graze it (3 px brush). The
+halo in the template only masks a line behind a label; it does not stop a
+line striking through the text, which is why the check exists — it was
+added after a real defect in the APEX diagram, where two arrows crossed
+the "HTTPS" and "acceso" labels of other edges and the old validator
+passed the file. A label belongs to the edge written immediately before
+it in the file (the template writes a label right after its path); if
+that edge is nowhere near the label, the nearest edge within 25 px is
+used instead, and a label with no edge nearby has no owner, so any
+crossing is a defect.
 
 Only the standard library is used. Label widths are estimates: group
 labels use 12 px semibold display font (about 7.5 px per character, plus
 the 14 px label icon and its 6 px gap); node name/role text is centred in
-the 132 px node box, so the whole text zone under the tile is protected.
+the 132 px node box, so the whole text zone under the tile is protected;
+edge labels use the 11 px edge-label font (about 6.5 px per character,
+baseline y, zone from y-11 to y+3).
 """
 import re
 import sys
@@ -47,6 +58,9 @@ TILE = 60
 TEXT_TOP = 64          # name starts at topY+68; keep a small margin
 LABEL_CHAR_W = 7.5     # 12 px semibold display font, conservative average
 EDGE_LABEL_CHAR_W = 6.5  # 11 px edge-label font
+EDGE_LABEL_H = 11        # edge-label zone: baseline y-11 .. y+3
+EDGE_LABEL_BRUSH = 3.0   # a line may not even graze another edge's label
+EDGE_LABEL_OWNER_MAX_DIST = 25.0  # plausibility radius for label ownership
 ENDPOINT_TOL = 6.5     # the geometry rules leave a 4-6 px gap for arrowheads
 
 
@@ -152,7 +166,7 @@ class DiagramParser(HTMLParser):
         self.nodes = []    # {cx, top, left}
         self.layers = []   # {rect}
         self.edges = []    # {d, points, cls}
-        self.edge_labels = []  # {x, y, text}
+        self.edge_labels = []  # {x, y, text, anchor, owner}
         self._in_defs = False
         self._group = None       # group currently being parsed
         self._group_depth = 0
@@ -160,6 +174,8 @@ class DiagramParser(HTMLParser):
         self._label_text = []
         self._in_edge_label = False
         self._label_pos = None
+        self._label_anchor = "start"
+        self._label_owner = None
 
     def handle_starttag(self, tag, attrs):
         a = dict(attrs)
@@ -202,6 +218,10 @@ class DiagramParser(HTMLParser):
         if tag == "text" and "el" in cls.split():
             self._in_edge_label = True
             self._label_pos = (float(a.get("x", 0)), float(a.get("y", 0)))
+            self._label_anchor = a.get("text-anchor", "start")
+            # The label belongs to the edge written immediately before it
+            # (the template writes a label right after its path).
+            self._label_owner = len(self.edges) - 1 if self.edges else None
             self._label_text = []
 
     def handle_endtag(self, tag):
@@ -217,7 +237,9 @@ class DiagramParser(HTMLParser):
         if tag == "text" and self._in_edge_label:
             self.edge_labels.append({"x": self._label_pos[0],
                                      "y": self._label_pos[1],
-                                     "text": "".join(self._label_text).strip()})
+                                     "text": "".join(self._label_text).strip(),
+                                     "anchor": self._label_anchor,
+                                     "owner": self._label_owner})
             self._in_edge_label = False
 
     def handle_data(self, data):
@@ -237,6 +259,32 @@ def label_zone(group):
                 y0 - 1.5 + 30)
     return (x0 + 12, y0 + 12,
             x0 + 12 + 14 + 6 + len(text) * LABEL_CHAR_W, y0 + 12 + 18)
+
+
+def edge_label_zone(label):
+    """Estimated screen zone of an edge label (11 px font, baseline y).
+
+    text-anchor decides where the text extends from x: "start" to the
+    right, "middle" centred on x, "end" to the left.
+    """
+    w = len(label["text"]) * EDGE_LABEL_CHAR_W
+    anchor = label.get("anchor", "start")
+    if anchor == "middle":
+        x0 = label["x"] - w / 2
+    elif anchor == "end":
+        x0 = label["x"] - w
+    else:
+        x0 = label["x"]
+    return (x0, label["y"] - EDGE_LABEL_H, x0 + w, label["y"] + 3)
+
+
+def edge_near_zone(edge, zone, pad):
+    """True when any segment of edge passes within pad px of zone."""
+    if edge["points"] is None:
+        return False
+    big = (zone[0] - pad, zone[1] - pad, zone[2] + pad, zone[3] + pad)
+    return any(seg_intersects_rect(p1, p2, big)
+               for p1, p2 in zip(edge["points"], edge["points"][1:]))
 
 
 def check_file(path):
@@ -275,6 +323,24 @@ def check_file(path):
         zones.append((lay["rect"], "layer bar"))
     for g in parser.groups:
         zones.append((label_zone(g), f'group label "{g["label"]}"'))
+
+    # Edge-label zones: each label belongs to the edge written immediately
+    # before it; if that edge is nowhere near the label (an unusual file),
+    # fall back to the first edge passing within 25 px of the label zone,
+    # and leave the label ownerless if none does.
+    label_zones = []  # (rect, text, owner edge index or None)
+    for lab in parser.edge_labels:
+        zone = edge_label_zone(lab)
+        owner = lab.get("owner")
+        if owner is not None and not edge_near_zone(parser.edges[owner], zone,
+                                                    EDGE_LABEL_OWNER_MAX_DIST):
+            owner = None
+        if owner is None:
+            for i, e in enumerate(parser.edges):
+                if edge_near_zone(e, zone, EDGE_LABEL_OWNER_MAX_DIST):
+                    owner = i
+                    break
+        label_zones.append((zone, lab["text"], owner))
 
     # (d) bounds and group containment.
     for n in parser.nodes:
@@ -331,7 +397,7 @@ def check_file(path):
                 return f"text of node at cx={cx:g}"
         return None
 
-    for e in parser.edges:
+    for i, e in enumerate(parser.edges):
         d = e["d"]
         pts = e["points"]
         if pts is None:
@@ -343,6 +409,16 @@ def check_file(path):
             for rect, what in zones:
                 if seg_intersects_rect(p1, p2, rect):
                     defects.append(f'edge d="{d}" crosses the {what}')
+            # ... nor another edge's label (3 px brush; its own edge is
+            # allowed to run beside its label, never through it).
+            for lrect, ltext, owner in label_zones:
+                if owner == i:
+                    continue
+                big = (lrect[0] - EDGE_LABEL_BRUSH, lrect[1] - EDGE_LABEL_BRUSH,
+                       lrect[2] + EDGE_LABEL_BRUSH, lrect[3] + EDGE_LABEL_BRUSH)
+                if seg_intersects_rect(p1, p2, big):
+                    defects.append(f'edge d="{d}" crosses the edge label '
+                                   f'"{ltext}"')
         # (b) both endpoints must touch a node connection boundary.
         for pt in (pts[0], pts[-1]):
             hit = inside_forbidden(pt)

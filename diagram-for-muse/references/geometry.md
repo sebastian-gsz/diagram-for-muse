@@ -52,6 +52,7 @@ The arrowhead marker is `#ar`. It fills with `context-stroke`, so it takes the c
 - Vertical edge label: right of the line, `x = lineX + 10`, vertically mid-segment
 - Use `.el.a` (accent) for labels on accent edges, `.el` for the rest
 - Keep labels to 1–2 short words; the role text under nodes carries the detail
+- **An edge label is a protected zone: no edge except its own may cross or graze it.** A label must never sit under another arrow — the halo only masks a line behind a label, it does not stop a line striking through the text. Put the label where its line runs alone, after the lines split. `check_diagram.py` enforces this since 30-12-2026 (3 px brush).
 
 ## Worked example (the template's sample)
 
